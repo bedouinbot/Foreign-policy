@@ -448,6 +448,7 @@ const TFAC=[1,1,.85,.7,.6];
 let st=null;
 try{st=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!st||st.v!==1)st={v:1,setup:defSetup(),g:null};
+if(+st.setup.aiTeam>=+st.setup.n)st.setup.aiTeam=st.setup.n-1;
 {const OLD=['Aurelia','Varkosia','Sundara','Nordhavn','Celestine'];st.setup.names=(st.setup.names||[]).map((x,i)=>x===OLD[i]?NAT[i].n:x)}
 const NT=()=>st.g?st.g.teams.length:st.setup.n;
 const tname=(i,g)=>{g=g||st.g;return g&&g.teams[i]?g.teams[i].name:(st.setup.names[i]||NAT[i].n)};
@@ -1012,12 +1013,17 @@ async function pushState(){if(!isEngine()||!DB)return;if(pushing){pushAgain=true
  catch(e){if(e&&e.code==='invalid_argument')toast('Only the game\'s owner can host an online game.')}
  pushing=false;if(pushAgain){pushAgain=false;pushState()}}
 function newCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<5;i++)s+=A[Math.floor(Math.random()*A.length)];return s}
-async function hostOnline(){const db=await getDB();if(!db){toast(connMsg);return}if(ON)return;const code=newCode();
+let OTHER=null,FRESH=false,LOBBY=0;
+async function hostOnline(){const db=await getDB();if(!db){toast(connMsg);return}if(ON)return;
+ if(!FRESH){try{const q=await db.collection('games').orderBy('at','desc').limit(1).get();const d=q.docs&&q.docs[0];if(d){const x=d.data();if(Date.now()-(+x.at||0)<4*3600e3){OTHER={code:d.id,at:+x.at,json:x.json};render();return}}}catch(e){}}
+ FRESH=false;OTHER=null;const code=newCode();
  try{await db.doc('games/'+code).set({json:JSON.stringify(st),at:Date.now()})}catch(e){toast('Only the game\'s owner can host an online game.');return}
  ON={code,role:'host',name:'Moderator'};saveOn();save();await pushState();await startEngine();render()}
+async function resumeOther(){const o=OTHER;if(!o)return;try{const x=JSON.parse(o.json);if(x&&x.v===1)st=x}catch(e){}OTHER=null;ON={code:o.code,role:'host',name:'Moderator'};saveOn();save();await startEngine();toast('This device now hosts game '+o.code+'. Close the game on your other device.');render()}
+async function lobbyEnter(code){if(ON||!code)return;if(!ROOM)await RMP;if(!ROOM||ON)return;try{NR=await ROOM.join(roomName(code));await NR.presence({role:'lobby'})}catch(e){}}
 async function enterRoom(pres){if(!ROOM)await RMP;if(!ROOM)return null;try{NR=await ROOM.join(roomName(ON.code));await NR.presence(pres);return NR}catch(e){return null}}
 async function startEngine(){stopAll();const r=await enterRoom({role:'host'});
- if(r)UNS.push(r.onPeers(ch=>{PEERS=ch.peers.filter(p=>!p.sameTab);PLAYERS=PEERS.filter(p=>p.presence&&(p.presence.team!=null||p.presence.role==='screen')).map(p=>({name:String(p.presence.name||'Screen').slice(0,40),role:p.presence.team!=null?'t'+(+p.presence.team):'screen'}));engineTeams()},()=>{}))}
+ if(r)UNS.push(r.onPeers(ch=>{PEERS=ch.peers.filter(p=>!p.sameTab);LOBBY=PEERS.filter(p=>p.presence&&p.presence.role==='lobby').length;PLAYERS=PEERS.filter(p=>p.presence&&(p.presence.team!=null||p.presence.role==='screen')).map(p=>({name:String(p.presence.name||'Screen').slice(0,40),role:p.presence.team!=null?'t'+(+p.presence.team):'screen'}));engineTeams()},()=>{}))}
 const phaseKey=g=>g?g.phase+':'+g.turn+':'+(g.phase==='draft'?'pol':g.step===3?'adm':'mv'):'';
 function latestMove(t){let best=null;for(const p of PEERS){const pr=p.presence||{};if(+pr.team!==t||pr.team==null||!pr.mv)continue;if(!best||(+pr.mv.at||0)>(+best.at||0))best=pr.mv}return best}
 function cleanMove(m,t){const g=st.g,C=crisisOf(g),o={k:String(m.k||''),done:!!m.done,text:String(m.text||'').slice(0,1000),at:+m.at||0,resp:null,acts:{},pol:null};
@@ -1054,19 +1060,22 @@ const linkBox=()=>`<div class="row" style="flex-wrap:nowrap"><input type="text" 
 const roleName=r=>r==='screen'?'Game screen':st.g&&st.g.teams[+r.slice(1)]?st.g.teams[+r.slice(1)].name:'Team '+(+r.slice(1)+1);
 function invitePanel(){if(!isEngine())return '';
  return `<details class="pan w invite"><summary><b>Invite players</b> · game code <b>${esc(ON.code)}</b> · ${PLAYERS.length} joined</summary><div><p>Send this link to the players. They open it, type a name and pick a team.</p>${linkBox()}<div>
- <h3>Joined</h3>${PLAYERS.length?`<ul>${PLAYERS.map(p=>`<li>${esc(p.name)} <span class="tag">${esc(roleName(p.role))}</span></li>`).join('')}</ul>`:'<p class="hid">Nobody yet.</p>'}
+ <h3>Joined</h3>${LOBBY?`<p class="sub">${LOBBY} on the join page, no team yet.</p>`:''}${PLAYERS.length?`<ul>${PLAYERS.map(p=>`<li>${esc(p.name)} <span class="tag">${esc(roleName(p.role))}</span></li>`).join('')}</ul>`:'<p class="hid">Nobody yet.</p>'}
  <div class="row"><button id="leaveon">Stop online play on this device</button></div></div></div></details>`}
-function joinView(){const n=st.g?st.g.teams.length:st.setup.n;
+function joinView(){const n=st.g?st.g.teams.length:st.setup.n;if(DB&&joinCode&&!ON&&!NR)lobbyEnter(joinCode);
  return `<div class="pan w"><h2>Join game ${esc(joinCode||'')}</h2>${!DB?`<p>${esc(connMsg)}</p>`:`<label class="f" for="jname">Your name</label><input type="text" id="jname" maxlength="40" value="${esc(ON&&ON.name||'')}" autocomplete="nickname">
  <h3>Pick your team</h3><div class="row">${[...Array(n).keys()].filter(i=>i!==+st.setup.aiTeam).map(i=>`<button style="background:${tcol(i)};border-color:${tcol(i)};color:#fff" data-join="t${i}">${esc(tname(i))}</button>`).join('')}<button data-join="screen">Use as the game screen</button></div>
  <p class="note">Your phone shows the news, the standings and your own team's moves. You send moves to the moderator, who rules on them.</p>`}</div>`}
 function qrView(){if(isPlayer())return `<div class="pan w"><p>You have joined game ${esc(ON.code)}.</p></div>`;
  if(!ON&&oneDev())return `<div class="pan w"><h2>Invite players</h2><p>This game is set to play on one screen, so there is nothing to join.</p><button data-go="setup">Change it in Setup</button></div>
  <div class="pan w"><h3 style="margin-top:0">Join a game as a player</h3><div class="row"><input type="text" id="jcode" maxlength="8" placeholder="Game code" style="max-width:200px"><button id="jcodeb">Join</button></div></div>`;
+ if(!ON&&OTHER)return `<div class="pan w"><h2>You are already hosting a game</h2><p class="lede2">Game <b>${esc(OTHER.code)}</b> was hosted from this account ${Math.max(1,Math.round((Date.now()-OTHER.at)/60000))} minutes ago, probably on another device. Players who used that link are in that game, not in a new one.</p>
+ <p>Host from one device only. Either move the game here, or start a separate game with a new link (players must then use the new link).</p>
+ <div class="row"><button class="pri" id="resumeother">Host game ${esc(OTHER.code)} on this device</button><button id="freshgame">Start a separate game with a new link</button></div></div>`;
  if(!ON){if(!autoHost){autoHost=true;getDB().then(d=>{if(d&&!ON)hostOnline()})}return `<div class="pan w"><h2>Invite players</h2><p>${DBP&&!DB?esc(connMsg):'Creating a game code…'}</p><p class="note">Only the game's owner can host. Players: open the link the moderator sends you.</p></div>
  <div class="pan w"><h3 style="margin-top:0">Join a game as a player</h3><div class="row"><input type="text" id="jcode" maxlength="8" placeholder="Game code" style="max-width:200px"><button id="jcodeb">Join</button></div></div>`}
  return `<div class="pan w"><h2>Invite players</h2><p class="lede2">Send this link to the players by chat, email or your class page. Each player opens it, types a name and picks a team. One or more players per team.</p>${linkBox()}<p class="sub">Game code <b>${esc(ON.code)}</b>. Players who already have the game open can type it under Join a game.</p>
- <h3>Joined (${PLAYERS.length})</h3><div class="legend">${PLAYERS.map(p=>`<span style="--cc:${p.role==='screen'?'#4b5768':tcol(+p.role.slice(1))}">${esc(p.name)} · ${esc(roleName(p.role))}</span>`).join('')||'<span class="hid">Nobody yet</span>'}</div>
+ <h3>Joined (${PLAYERS.length})</h3>${LOBBY?`<p class="sub">${LOBBY} more ${LOBBY===1?'person has':'people have'} the join page open but ${LOBBY===1?'has':'have'} not picked a team yet.</p>`:''}<div class="legend">${PLAYERS.map(p=>`<span style="--cc:${p.role==='screen'?'#4b5768':tcol(+p.role.slice(1))}">${esc(p.name)} · ${esc(roleName(p.role))}</span>`).join('')||'<span class="hid">Nobody yet</span>'}</div>
  <p class="note" style="margin-top:14px">${st.setup.mode==='ai'?'Claude moderates this game on this device.':'You moderate this game.'} The full game data and log are saved for you only.</p>
  <div class="row" style="margin-top:14px">${st.g?'<button class="pri" data-go="play">Go to the game</button>':'<button class="pri" data-go="setup">Set up the game</button>'}<button id="leaveon">Stop online play</button></div></div>`}
 /* =====================================================================
@@ -1085,7 +1094,7 @@ if(typeof document!=='undefined'&&document.addEventListener){
 window.addEventListener('hashchange',()=>{const t=fromHash();if(t!==tab){tab=t;render()}});
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||t.disabled)return;const d=t.dataset,g=st.g;
  if(d.go){go(d.go);return}
- if(t.id==='newgame'){if(g&&g.log.length&&!g.over)archiveGame(g,'Restarted');if(isEngine()){stopAll();ON=null;saveOn();PLAYERS=[]}autoHost=false;newGame();save();if(st.setup.dev==='many'){go('qr');toast('New game: a new join link is being created.');return}go('play');return}
+ if(t.id==='newgame'){if(g&&g.log.length&&!g.over)archiveGame(g,'Restarted');if(isEngine()){stopAll();ON=null;saveOn();PLAYERS=[]}autoHost=false;OTHER=null;FRESH=true;newGame();save();if(st.setup.dev==='many'){go('qr');toast('New game: a new join link is being created.');return}go('play');return}
  if(t.id==='restart'){newGame();save();go('play');return}
  if(d.sec){const i=+d.team;edit(i,m=>{const T=g.teams[i];if(!m.pol)m.pol=g.phase==='draft'?[]:T.pol.slice();const k=m.pol.indexOf(d.sec);if(k>=0)m.pol.splice(k,1);else m.pol.push(d.sec);m.done=false});return}
  if(d.resetpol!=null){const i=+d.resetpol;edit(i,m=>{m.pol=g.teams[i].pol.slice();m.done=false});return}
@@ -1113,7 +1122,9 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||
  if(t.id==='hoston'){hostOnline().then(()=>go('qr'));return}
  if(d.join){joinAs(d.join);return}
  if(t.id==='jcodeb'){const v=($('jcode').value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(v){joinCode=v;history.replaceState(null,'','#join-'+v);tab='join';getDB();render()}return}
- if(t.id==='leaveon'){leaveOnline();return}});
+ if(t.id==='leaveon'){leaveOnline();return}
+ if(t.id==='resumeother'){resumeOther();return}
+ if(t.id==='freshgame'){OTHER=null;FRESH=true;hostOnline();return}});
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset,g=st.g;
  if(d.s){const v=t.value;st.setup[d.s]=/^-?\d+$/.test(v)?+v:v;if(d.s==='n'&&+st.setup.aiTeam>=st.setup.n)st.setup.aiTeam=st.setup.n-1;save();keepY(render);return}
  if(d.tgt){const[i,cat]=d.tgt.split(':');edit(+i,m=>{if(m.acts[cat])m.acts[cat].tgt=+t.value;m.done=false});return}

@@ -2742,7 +2742,7 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 const half=v=>Math.floor(v/2),third=v=>Math.floor(v/3),qtr=v=>Math.floor(v/4);
 const sgn=v=>(v>0?'+':v<0?'−':'')+Math.abs(v);
 const MAXR=25;
-const defSetup=()=>({names:NAT.map(n=>n.n),n:5,crises:6,hpWin:20,timer:'standard',draftMin:8,chance:'on',mode:'mod',dev:'one',acts:2,budget:8,minSec:3,maxSec:6});
+const defSetup=()=>({names:NAT.map(n=>n.n),n:5,crises:6,hpWin:20,timer:'standard',draftMin:8,chance:'on',mode:'mod',dev:'one',aiTeam:-1,acts:2,budget:8,minSec:3,maxSec:6});
 const TIMERS={off:['Off',0],relaxed:['Relaxed: 7 minutes for a Tier I crisis',420],standard:['Standard: 5 minutes for a Tier I crisis',300],tense:['Tense: 3½ minutes for a Tier I crisis',210]};
 const TFAC=[1,1,.85,.7,.6];
 let st=null;
@@ -2953,7 +2953,7 @@ function autoLens(g,res){const L=[],add=(k,who)=>{if(!L.find(x=>x.k===k))L.push(
  return L.slice(0,5).map(x=>({k:x.k,who:[...new Set(x.who)]}))}
 /* ---------- the story after a ruling ---------- */
 function writeRecap(g,res,ai,notes){const T=g.teams,nm=i=>T[i].name,C=crisisOf(g);const items=[];
- for(const e of res.ev){if(e.na||e.t<0)continue;const j=e.tgt;let w=0,s='';
+ for(const e of res.ev){if(e.na||e.t<0)continue;const j=e.tgt;let w=0,s='';if(j!=null&&e.t>j&&e.ok&&((e.id==='alliance')||(e.id==='negotiate'&&!e.small)))continue;if(j!=null&&e.t>j&&e.war)continue;
   switch(e.id){
    case 'invade':w=e.ok?10:7;s=e.ok?nm(e.t)+' invaded '+nm(j)+' and broke through.':nm(e.t)+'\'s invasion of '+nm(j)+' was thrown back with heavy losses.';break;
    case 'strike':w=e.ok?8:5;s=e.ok?nm(e.t)+' struck '+nm(j)+'\'s forces.':nm(e.t)+'\'s strike on '+nm(j)+' failed.';break;
@@ -3043,7 +3043,7 @@ function draftView(g){const me=myTeam();
  return `<div class="pan w"><h2>Draft your foreign policies</h2><p class="lede2">Each team builds a foreign policy from real-world doctrines: pick ${st.setup.minSec} to ${st.setup.maxSec} sections within ${st.setup.budget} points. The policy sets your bonuses, your bans and your income for the whole game. You can change it after every crisis, as a new administration.</p>
  ${teamStatus(g,i=>{const p=g.cur.mv[i].pol||[];return p.length?p.length+' sections, '+polCost(p)+' points'+(polWhy(p)?' · not valid yet':' · valid'):'Not started'})}
  <div class="row" style="margin-top:12px"><button class="pri" id="lockpol">Lock policies and go to the first crisis</button></div><p class="note">A team that has no valid policy when you lock gets a ready-made one.</p></div>${invitePanel()}`}
-function teamStatus(g,fn){return `<div class="tstat">${g.teams.map((T,i)=>{const m=g.cur.mv[i];return `<div style="--cc:${tcol(i)}"><b style="color:${tcol(i)}">${esc(T.name)}</b><br><span class="sub">${m.done?'<span class="pill ok">Locked in</span> ':''}${esc(fn(i))}</span>${oneDev()&&!ON?`<div class="row" style="margin-top:6px"><button data-open="${i}">Open ${esc(T.name)}'s screen</button></div>`:''}</div>`}).join('')}</div>`}
+function teamStatus(g,fn){return `<div class="tstat">${g.teams.map((T,i)=>{const m=g.cur.mv[i];return `<div style="--cc:${tcol(i)}"><b style="color:${tcol(i)}">${esc(T.name)}</b><br><span class="sub">${i===aiT()?'<span class="pill" style="background:#6d4fd8">Claude plays</span> ':''}${m.done?'<span class="pill ok">Locked in</span> ':''}${esc(i===aiT()&&aiTeamBusy&&!m.done?'Thinking…':fn(i))}</span>${oneDev()&&!ON&&i!==aiT()?`<div class="row" style="margin-top:6px"><button data-open="${i}">Open ${esc(T.name)}'s screen</button></div>`:''}</div>`}).join('')}</div>`}
 function cover(g,i){return `<div class="pan cover" style="border-top:3px solid ${tcol(i)}"><h2>Hand the screen to ${esc(g.teams[i].name)}</h2><p class="sub">Other teams should look away.</p><div class="row" style="justify-content:center"><button class="pri" data-iam="${i}">We are ${esc(g.teams[i].name)}</button><button data-back="1">Back</button></div></div>`}
 function teamDraft(g,i){const m=g.cur.mv[i];const N=NAT[i];
  return `<div class="pan" style="border-top:3px solid ${tcol(i)}"><h2 style="color:${tcol(i)}">${esc(g.teams[i].name)}: draft your foreign policy</h2><p class="sub">${esc(N.k)}. ${esc(N.trait)} Wants: ${esc(N.want)}</p>
@@ -3120,7 +3120,7 @@ let SAMPLEP=null,aiRunning=false;
 const getSample=()=>SAMPLEP||(SAMPLEP=(window.claude&&window.claude.use?window.claude.use('sample'):Promise.resolve(null)).catch(()=>null));
 function aiPanel(g){if(st.setup.mode==='table')return '';const ru=g.cur.rule;
  return `<div class="pan" style="background:var(--panel)"><div class="row" style="justify-content:space-between"><b>Claude as moderator</b>${aiRunning?'<span class="sub">Claude is reviewing the moves…</span>':`<button id="airule">${ru.ai?'Ask Claude again':'Ask Claude to rule'}</button>`}</div>
- <p class="sub" style="margin:4px 0 0">Claude reads each team's statement, keeps or changes close results with a reason, writes the news and picks the decision-making lessons. You can still change any ruling.</p>${ru.aiErr?`<p class="why" style="color:var(--bad)">${esc(ru.aiErr)}</p>`:''}${ru.ai&&ru.ai.headline?`<p class="cmt"><b>${esc(ru.ai.headline)}</b></p>`:''}</div>`}
+ <p class="sub" style="margin:4px 0 0">Claude reads each team's statement, keeps or changes close results with a reason, writes the news and picks the decision-making lessons. You can still change any ruling.</p>${ru.aiErr?`<p class="why" style="color:var(--bad)">${esc(ru.aiErr)}</p>`:''}${ru.ai&&ru.ai.headline?`<p class="cmt"><b>${esc(ru.ai.headline)}</b></p>`:''}${ru.autoAt&&!ru.hold?`<div class="row"><span>Claude's ruling applies in <b id="autoleft">${Math.max(0,Math.ceil((ru.autoAt-Date.now())/1000))}</b> seconds.</span><button id="aihold">Hold to review</button></div>`:''}</div>`}
 function aiPrompt(g,res){const C=crisisOf(g);
  const data={exercise:'Classroom foreign-policy simulation with fictional countries',crisis:{name:C.n,tier:C.t,story:fillV(C.lede,g),real_world_parallel:C.par,victim:vName(g)},crisis_number:g.turn,of:st.setup.crises,
   teams:g.teams.map((T,i)=>({team:T.name,resources:T.res,hegemony_points:T.hp,allies:T.allies.map(a=>g.teams[a].name),policy:T.pol.map(id=>sec(id).n),statement:String(g.cur.mv[i].text||'').slice(0,900)})),
@@ -3149,18 +3149,90 @@ async function aiRule(){const g=st.g;if(!g||g.step!==2||aiRunning)return;const r
   (Array.isArray(out&&out.moves)?out.moves:[]).forEach(m=>{const k=String(m&&m.key||'');if(!keys.has(k))return;if(m.verdict==='succeeds')ru.ov[k]=true;else if(m.verdict==='fails')ru.ov[k]=false;else delete ru.ov[k];why[k]=String(m.reason||'').slice(0,300)});
   ru.ai={why,headline:String(out&&out.headline||'').slice(0,140),story:Array.isArray(out&&out.story)?out.story.map(s=>String(s).slice(0,400)).slice(0,4):[],note:String(out&&out.note||'').slice(0,900),
    lessons:Array.isArray(out&&out.lessons)?out.lessons.slice(0,3).map(x=>({team:String(x&&x.team||'').slice(0,40),concept:String(x&&x.concept||'').slice(0,80),why:String(x&&x.why||'').slice(0,300)})):[]};
-  if(!ru.note)ru.note=ru.ai.note}
+  if(!ru.note)ru.note=ru.ai.note;if(st.setup.mode==='ai'){ru.autoAt=Date.now()+20000;ru.hold=false}}
  catch(e){ru.aiErr=e&&e.code==='not_granted'?'Claude was not allowed to moderate. Rule by hand.':e&&e.code==='rate_limited'?'Claude is busy or the usage limit is reached. Try again in a moment, or rule by hand.':'Claude could not rule this crisis. Try again, or rule by hand.'}
  aiRunning=false;save();render()}
+/* ---------- Claude plays a team, and the Claude moderator runs the crises ---------- */
+const aiT=()=>{const a=+st.setup.aiTeam;return st.g&&a>=0&&a<st.g.teams.length?a:-1};
+const aiTeamOn=()=>!isPlayer()&&aiT()>=0;
+let aiTeamBusy='';
+function botMove(g,t){/* fallback when Claude cannot be reached: simple, sensible play */
+ const C=crisisOf(g),T=g.teams[t],mv={resp:null,acts:{},text:'',done:true};const L=g.last;
+ const opts=C.opts.filter(o=>RK.every(k=>(o.cost&&o.cost[k]||0)<=T.res[k]));
+ const score=o=>o.chk?half(T.res[o.chk.st])+C.tags.reduce((a,x)=>a+(PM(g,t).tag[x]||0),0)-o.chk.dc+3:o.coal?1:fxTxt(o.eff)?.5:0;
+ mv.resp=(opts.sort((a,b)=>score(b)-score(a))[0]||C.opts[C.opts.length-1]).id;
+ const leader=[...g.teams.keys()].filter(i=>i!==t).sort((a,b)=>g.teams[b].hp-g.teams[a].hp)[0];
+ const put=(id,tgt)=>{const a=act(id);if(mv.acts[a.cat]||Object.keys(mv.acts).length>=st.setup.acts||availWhy(g,t,id))return;const c=addC(moveCost(g,t,mv),costOf(g,t,id));if(RK.some(k=>(c[k]||0)>T.res[k]))return;mv.acts[a.cat]={a:id,tgt:a.tgt?tgt:null}};
+ if(L)for(const e of L.ev){if(e.tgt===t&&e.id==='alliance'&&!T.allies.includes(e.t))put('alliance',e.t);if(e.tgt===t&&e.id==='negotiate')put('negotiate',e.t);if(e.tgt===t&&['strike','invade','blockade'].includes(e.id)&&e.ok)put('deter')}
+ put('sanction',leader);put('invest');put('propaganda');
+ mv.text='We act to protect our interests and keep the balance of power.';return mv}
+function cleanAIMove(g,t,o){const C=crisisOf(g),T=g.teams[t],mv={resp:null,acts:{},text:String(o&&o.statement||'').slice(0,600),done:true};
+ if(o&&C.opts.find(x=>x.id===o.resp))mv.resp=o.resp;
+ for(const x of Array.isArray(o&&o.actions)?o.actions:[]){const a=act(String(x&&x.a||''));if(!a||mv.acts[a.cat]||Object.keys(mv.acts).length>=st.setup.acts||availWhy(g,t,a.id))continue;
+  let tg=null;if(a.tgt){tg=g.teams.findIndex(y=>y.name.toLowerCase()===String(x.target||'').toLowerCase());if(!targets(g,t,a.id).includes(tg))continue}
+  const c=addC(moveCost(g,t,mv),costOf(g,t,a.id));if(RK.some(k=>(c[k]||0)>T.res[k]))continue;mv.acts[a.cat]={a:a.id,tgt:tg}}
+ if(!mv.resp)mv.resp=botMove(g,t).resp;
+ if(RK.some(k=>(moveCost(g,t,mv)[k]||0)>T.res[k]))mv.acts={};
+ return mv}
+async function aiTeamDraft(){const t=aiT(),g=st.g;if(t<0||!g||g.phase!=='draft'||aiTeamBusy)return;aiTeamBusy='Claude is drafting '+g.teams[t].name+'\'s foreign policy…';render();
+ const N=NAT[t],s=st.setup;let pol=null,doc='';
+ try{const sample=await getSample();if(sample){const out=await sample.json(`You are playing one team in a classroom foreign-policy simulation with fictional countries. Draft your country's foreign policy to win the race to become the global hegemon.
+Your country: ${g.teams[t].name}, ${N.k}. ${N.gov}. ${N.trait} It wants: ${N.want} Starting resources: ${JSON.stringify(N.res)}.
+Rules: pick ${s.minSec} to ${s.maxSec} section ids, total cost at most ${s.budget}, at most 2 sections from the same pillar, and never two sections that exclude each other.
+Sections: ${JSON.stringify(SEC.map(x=>({id:x.id,name:x.n,pillar:PIL[x.p][0],cost:x.cost,modelled_on:x.src,pros:x.pros,cons:x.cons,excludes:x.x||[]})))}
+Reply with only JSON: {"pol":["id","id","id"],"doctrine":"one sentence, under 30 words, in the voice of your government"}`,{cache:false});
+  if(out&&Array.isArray(out.pol)){const p=[...new Set(out.pol.map(String).filter(id=>sec(id)))];if(!polWhy(p))pol=p}doc=String(out&&out.doctrine||'').slice(0,300)}}catch(e){}
+ if(st.g!==g||g.phase!=='draft'){aiTeamBusy='';return}
+ const m=g.cur.mv[t];m.pol=pol||autoPolicy(t);m.text=doc||'We will be strong, open for business and loyal to our friends.';m.done=true;aiTeamBusy='';save();render()}
+async function aiTeamMove(){const t=aiT(),g=st.g;if(t<0||!g||g.step!==1||aiTeamBusy)return;const turn=g.turn;aiTeamBusy='Claude is deciding '+g.teams[t].name+'\'s move…';render();
+ const C=crisisOf(g),T=g.teams[t],M=PM(g,t);let mv=null;
+ try{const sample=await getSample();if(sample){
+  const past=(g.log||[]).slice(-2).flatMap(L=>L.ev.filter(e=>e.t>=0&&!e.na&&(e.tgt===t||e.t===t)).map(e=>({crisis:L.turn,team:g.teams[e.t].name,move:e.name,target:e.tgt!=null&&e.tgt>=0?g.teams[e.tgt].name:null,result:e.ok?'worked':'failed'})));
+  const data={you:{team:T.name,profile:NAT[t].k,resources:T.res,hegemony_points:T.hp,allies:T.allies.map(a=>g.teams[a].name),policy:T.pol.map(id=>({name:sec(id).n,pros:sec(id).pros,cons:sec(id).cons})),under_isolation:isoNow(g,t)},
+   rivals:g.teams.filter((x,i)=>i!==t).map(x=>({team:x.name,resources:x.res,hegemony_points:x.hp,allies:x.allies.map(a=>g.teams[a].name),policy:x.pol.map(id=>sec(id).n)})),
+   win:'First to '+st.setup.hpWin+' hegemony points, or the leader after crisis '+st.setup.crises+'. This is crisis '+g.turn+'.',
+   crisis:{name:C.n,story:fillV(C.lede,g),hit_hardest:vName(g),tags:C.tags,your_policy_bonus_on_checks:C.tags.reduce((a,x)=>a+(M.tag[x]||0),0),
+    responses:C.opts.map(o=>({id:o.id,name:o.n,cost:o.cost||{},effect:o.eff||{},check:o.chk?{resource:o.chk.st,needs:o.chk.dc,your_value_before_roll:half(T.res[o.chk.st]),success:o.chk.ok,failure:o.chk.no}:null,coalition:o.coal?{teams_needed:o.coal.min,effect:o.coal.ok}:null}))},
+   actions:ACTS.map(a=>({id:a.id,category:CATS[a.cat][0],cost:costOf(g,t,a.id),needs_target:!!a.tgt,what_it_does:a.d,results:a.pros.concat(a.cons),your_policy_bonus:M.act[a.id]||0,unavailable:availWhy(g,t,a.id)||null})).filter(a=>!a.unavailable),
+   recent_moves_involving_you:past};
+  const out=await sample.json(`You are playing one team in a classroom foreign-policy simulation with fictional countries, against four teams of students. Play to win, the way a shrewd but believable government would. Deals and alliances only work if the other team plays the same card at you in the same crisis, so reciprocate offers that rivals made to you recently when it serves you.
+Pick exactly one crisis response and up to ${st.setup.acts} actions, each from a different category, that you can afford in total with your resources. Targets must be rival team names.
+
+DATA:
+${JSON.stringify(data)}
+
+Reply with only JSON: {"resp":"response id","actions":[{"a":"action id","target":"team name or null"}],"statement":"2 sentences explaining your move, in the voice of your government"}`,{cache:false});
+  if(st.g===g&&g.step===1&&g.turn===turn)mv=cleanAIMove(g,t,out)}}catch(e){}
+ if(st.g!==g||g.step!==1||g.turn!==turn){aiTeamBusy='';return}
+ g.cur.mv[t]=mv||botMove(g,t);aiTeamBusy='';save();render();
+ if(g.cur.mv.every(m=>m.done)&&!isPlayer()){toast('Every team has locked in.');goRule()}}
+function aiTeamAdmin(){const t=aiT(),g=st.g;if(t<0||!g||g.step!==3||g.over)return;const m=g.cur.mv[t];m.pol=g.teams[t].pol.slice();m.done=true}
+/* the Claude moderator picks the next crisis */
+let aiPicking=false;
+async function aiPickCrisis(){const g=st.g;if(!g||g.phase!=='crisis'||g.step!==0||g.crisis||aiPicking||st.setup.mode!=='ai'||isPlayer())return;aiPicking=true;render();
+ const want=tierFor(g.turn),left=CR.filter(c=>!g.used.includes(c.id));const pool=left.filter(c=>c.t===want).length?left.filter(c=>c.t===want):left;
+ const lead=[...g.teams.keys()].sort((a,b)=>g.teams[b].hp-g.teams[a].hp)[0];
+ let id=null,v=null,why='';
+ try{const sample=await getSample();if(sample){const out=await sample.json(`You moderate a classroom foreign-policy simulation. Choose the next crisis from the list so the game escalates and stays competitive (a late crisis that hits the leader keeps the race open). If it has a victim, choose which team it hits hardest.
+Crisis ${g.turn} of ${st.setup.crises}. Teams: ${JSON.stringify(g.teams.map(T=>({team:T.name,hegemony_points:T.hp,power:power(g,T.id)})))}
+Options: ${JSON.stringify(pool.map(c=>({id:c.id,name:c.n,tier:c.t,has_victim:!!c.victim,parallel:c.par})))}
+Reply with only JSON: {"id":"crisis id","victim":"team name or null","why":"one sentence for the moderator log"}`,{cache:false});
+  if(out&&pool.find(c=>c.id===out.id)){id=out.id;const k=g.teams.findIndex(T=>T.name.toLowerCase()===String(out.victim||'').toLowerCase());v=k>=0?k:null;why=String(out.why||'').slice(0,200)}}}catch(e){}
+ aiPicking=false;if(st.g!==g||g.step!==0||g.crisis)return;
+ if(!id){id=pool[Math.floor(rnd(g,'pick')*pool.length)].id;why='Picked automatically at '+TIERN[want]+'.'}
+ if(v==null)v=g.turn>1?lead:Math.floor(rnd(g,'v')*g.teams.length);
+ announce(id,v);g.pickWhy=why;save();render()}
+function applyRuling(){const g=st.g;resolve();if(!g.over)aiTeamAdmin();save();render();if(typeof window!=='undefined'&&window.scrollTo)window.scrollTo({top:0})}
+const PEND=new Set();const kick=(k,fn)=>{if(PEND.has(k))return;PEND.add(k);setTimeout(()=>{PEND.delete(k);fn()},50)};
 /* ---------- main play view ---------- */
 function play(){const g=st.g;
  if(isPlayer())return playerPlay();
  if(!g)return `<div class="pan w"><h2>No game in progress</h2><p>Name the five teams, choose how long to play and how to rule, then start. The game opens with each team drafting its foreign policy.</p><div class="row"><button class="pri" data-go="setup">Set up a game</button><button data-go="rules">How to play</button></div></div><div class="map">${mapSVG(null)}</div>`;
  let h=stepsHTML(g);
- if(g.phase==='draft')return h+draftView(g);
- if(g.step===0){if(!g.crisis)return h+crisisPicker(g)+standingsHTML(g)+invitePanel();
-  h+=newsHTML(g)+`<div class="pan w"><div class="row" style="justify-content:space-between"><span>When everyone has heard the news, start the clock.</span><button class="pri" id="startmv">Start the clock: teams move</button></div></div>`+standingsHTML(g)+`<div class="map">${mapSVG(g)}${mapLegend}</div>`;return h}
- if(g.step===1){if(oneDev()&&g.cover!=null)return h+cover(g,g.cover);if(oneDev()&&g.view!=='mod'&&!ON)return h+stepMove(g,+g.view);
+ if(g.phase==='draft'){if(aiTeamOn()&&!g.cur.mv[aiT()].done&&!aiTeamBusy)kick('draft',aiTeamDraft);return h+draftView(g)}
+ if(g.step===0){if(!g.crisis){if(st.setup.mode==='ai'){if(!aiPicking)kick('pick',aiPickCrisis);return h+`<div class="pan w"><h2>Claude is choosing crisis ${g.turn}…</h2><p class="sub">The Claude moderator picks a crisis that escalates the game and decides who it hits hardest.</p></div>`+standingsHTML(g)+invitePanel()}return h+crisisPicker(g)+standingsHTML(g)+invitePanel()}
+  h+=newsHTML(g)+`<div class="pan w">${g.pickWhy&&st.setup.mode==='ai'?`<p class="cmt">Moderator: ${esc(g.pickWhy)}</p>`:''}<div class="row" style="justify-content:space-between"><span>When everyone has heard the news, start the clock.</span><button class="pri" id="startmv">Start the clock: teams move</button></div></div>`+standingsHTML(g)+`<div class="map">${mapSVG(g)}${mapLegend}</div>`;return h}
+ if(g.step===1){if(aiTeamOn()&&!g.cur.mv[aiT()].done&&!aiTeamBusy)kick('move',aiTeamMove);if(oneDev()&&g.cover!=null)return h+cover(g,g.cover);if(oneDev()&&g.view!=='mod'&&!ON)return h+stepMove(g,+g.view);
   return h+timerHTML(g)+`<div class="pan w"><h2>Teams are choosing their moves</h2><p class="sub">${ON?'Moves arrive from the teams\' phones. ':'Open each team\'s screen in turn. '}The ruling opens when every team has locked in, or when time runs out.</p>${movesStatus(g)}<div class="row" style="margin-top:12px"><button class="pri" id="forcerule">Go to the ruling now</button></div></div>`+newsHTML(g)+invitePanel()}
  if(g.step===2)return h+stepRule(g);
  return h+debriefView(g)}
@@ -3199,6 +3271,7 @@ function setupTab(){const s=st.setup;const g=st.g;
  <div><label class="f" for="sbg">Policy budget</label><select id="sbg" data-s="budget">${opt([6,7,8,9,10].map(x=>[String(x),x+' points']),String(s.budget))}</select></div>
  <div><label class="f" for="sch">Chance</label><select id="sch" data-s="chance">${opt([['on','On: rolls of −1, 0 or +1'],['off','Off: fully predictable']],s.chance)}</select></div>
  <div><label class="f" for="smd">Ruling</label><select id="smd" data-s="mode">${opt([['mod','A person moderates'],['ai','Claude moderates (you can still overrule)'],['table','Fixed table only']],s.mode)}</select></div>
+ <div><label class="f" for="sai">Claude plays a team</label><select id="sai" data-s="aiTeam">${opt([['-1','No: every team is human'],...NAT.slice(0,s.n).map((N,i)=>[String(i),'Yes: Claude plays '+(s.names[i]||N.n)])],String(s.aiTeam==null?-1:s.aiTeam))}</select></div>
  <div><label class="f" for="sdv">Where you play</label><select id="sdv" data-s="dev">${opt([['one','On one screen: teams take turns'],['many','On phones: teams join by QR code']],s.dev)}</select></div></div>
  <div class="row" style="margin-top:16px"><button class="pri" id="newgame">Start a new game</button>${g?'<button data-go="play">Back to the game</button>':''}</div></div>`}
 function rulesTab(){const s=st.setup;return `<div class="pan w rb"><h2>How to play</h2>
@@ -3207,6 +3280,7 @@ function rulesTab(){const s=st.setup;return `<div class="pan w rb"><h2>How to pl
  <section><h3>2. Each crisis</h3><ol><li><b>Announcement.</b> The moderator picks a crisis, harder each round, and which team it hits hardest. Every team gets its income first: +1 economy plus its policy's income.</li><li><b>Teams move.</b> Against the clock, each team picks one crisis response and up to ${s.acts} actions (one per category: diplomacy, economic pressure, military, intelligence and information). Talk to other teams: deals and alliances need both sides to play the card at each other.</li><li><b>Ruling.</b> The table works out each result. The moderator, or Claude, may change close results that a team's statement explains.</li><li><b>Debrief and new administrations.</b> Results, the balance of power and a decision-making lesson from the lecture. Then each team may change its policy: up to 2 sections free, more means a new administration (−2 stability, +1 influence).</li></ol></section>
  <section><h3>Resources</h3><ul><li><b>Economy</b> pays for most actions. At 0 you are bankrupt and lose stability.</li><li><b>Military</b> attacks and defends.</li><li><b>Influence</b> pays for diplomacy and drives sanctions, isolation and negotiation.</li><li><b>Stability</b> is your home front. At 0 the government collapses: −3 hegemony points and a new administration.</li></ul><p>Resources run from 0 to ${MAXR}.</p></section>
  <section><h3>Hegemony points</h3><ul><li>After every crisis: +2 for the strongest power, +1 for the second, +1 more if the strongest is a quarter ahead of the second (a unipolar moment). Power is economy + military + influence + stability + 2 per alliance.</li><li>Successful hostile actions, crisis responses, mediation and summits also earn points.</li></ul></section>
+ <section><h3>Playing with Claude</h3><ul><li><b>Claude plays a team</b> (Setup): Claude drafts that team's policy, picks its move each crisis and keeps its policy between crises. It sees only what any team sees. To make a deal or alliance with it, offer the card to it: Claude reads the last two crises' moves and tends to return offers that serve it.</li><li><b>Claude moderates</b> (Setup, Ruling): Claude picks each crisis and who it hits, rules every move with a reason, writes the news and the debrief. Its ruling applies after 20 seconds unless you hold it.</li><li>Claude needs the game open on claude.ai while signed in. If it cannot be reached, a simple rule-based player and the fixed table take over.</li></ul></section>
  <section><h3>Moderator tips</h3><ul><li>Escalate: Tier I crises first, Tier IV at the end. Hit the leader with late crises to keep the race open.</li><li>Read each statement before ruling. Reward coherent strategy; punish contradictions.</li><li>Use the debrief lenses to tie play to the lecture: rational actor model, groupthink, bureaucratic politics, prospect theory, two-level games, deterrence and compellence.</li></ul></section></div>`}
 function logView(){const g=st.g;if(!g||!g.log.length)return `<div class="pan w"><h2>No crises played yet</h2><p>Finished crises appear here with every move and its result.</p></div>`;
  return `<div class="pan w"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Log and scores</h2><button id="copylog">Copy the log</button></div>${standingsHTML(g)}
@@ -3284,7 +3358,7 @@ function invitePanel(){if(!isEngine())return '';
  <div class="row"><button id="leaveon">Stop online play on this device</button></div></div></div></details>`}
 function joinView(){const n=st.g?st.g.teams.length:st.setup.n;
  return `<div class="pan w"><h2>Join game ${esc(joinCode||'')}</h2>${!DB?`<p>${esc(connMsg)}</p>`:`<label class="f" for="jname">Your name</label><input type="text" id="jname" maxlength="40" value="${esc(ON&&ON.name||'')}" autocomplete="nickname">
- <h3>Pick your team</h3><div class="row">${[...Array(n).keys()].map(i=>`<button style="background:${tcol(i)};border-color:${tcol(i)};color:#fff" data-join="t${i}">${esc(tname(i))}</button>`).join('')}<button data-join="screen">Use as the game screen</button></div>
+ <h3>Pick your team</h3><div class="row">${[...Array(n).keys()].filter(i=>i!==+st.setup.aiTeam).map(i=>`<button style="background:${tcol(i)};border-color:${tcol(i)};color:#fff" data-join="t${i}">${esc(tname(i))}</button>`).join('')}<button data-join="screen">Use as the game screen</button></div>
  <p class="note">Your phone shows the news, the standings and your own team's moves. You send moves to the moderator, who rules on them.</p>`}</div>`}
 function qrView(){if(isPlayer())return `<div class="pan w"><p>You have joined game ${esc(ON.code)}.</p></div>`;
  if(!ON&&oneDev())return `<div class="pan w"><h2>Join QR code</h2><p>This game is set to play on one screen, so there is nothing to join.</p><button data-go="setup">Change it in Setup</button></div>
@@ -3315,7 +3389,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||
  if(t.id==='restart'){newGame();save();go('play');return}
  if(d.sec){const i=+d.team;edit(i,m=>{const T=g.teams[i];if(!m.pol)m.pol=g.phase==='draft'?[]:T.pol.slice();const k=m.pol.indexOf(d.sec);if(k>=0)m.pol.splice(k,1);else m.pol.push(d.sec);m.done=false});return}
  if(d.resetpol!=null){const i=+d.resetpol;edit(i,m=>{m.pol=g.teams[i].pol.slice();m.done=false});return}
- if(d.done!=null){const i=+d.done;edit(i,m=>{m.done=true});if(oneDev()&&!ON){g.view='mod';save();render();window.scrollTo({top:0})}if(isPlayer())pushDraft(true);toast('Locked in.');return}
+ if(d.done!=null){const i=+d.done;edit(i,m=>{m.done=true});if(oneDev()&&!ON){g.view='mod';save();render();window.scrollTo({top:0})}if(isPlayer())pushDraft(true);toast('Locked in.');if(!isPlayer()&&g.phase==='crisis'&&g.step===1&&g.cur.mv.every(m=>m.done)){goRule();window.scrollTo({top:0})}return}
  if(d.undone!=null){const i=+d.undone;edit(i,m=>{m.done=false});if(isPlayer())pushDraft(false);return}
  if(d.resp){const[i,id]=d.resp.split(':');edit(+i,m=>{m.resp=m.resp===id?null:id;m.done=false});return}
  if(d.act){const[i,cat,id]=d.act.split(':');const T=+i;const m=g.cur.mv[T];const cur=m.acts[cat];
@@ -3331,7 +3405,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||
  if(t.id==='forcerule'){goRule();window.scrollTo({top:0});return}
  if(d.ov){const ru=g.cur.rule;if(d.v==='t')delete ru.ov[d.ov];else ru.ov[d.ov]=d.v==='1';save();keepY(render);return}
  if(t.id==='airule'){aiRule();return}
- if(t.id==='apply'){resolve();save();render();window.scrollTo({top:0});return}
+ if(t.id==='apply'){applyRuling();return}
+ if(t.id==='aihold'){g.cur.rule.hold=true;save();render();return}
  if(t.id==='nextc'){applyAdmin();save();render();window.scrollTo({top:0});return}
  if(t.id==='copylog'){navigator.clipboard.writeText(logText()).then(()=>toast('Log copied.'),()=>toast('Copy was blocked. Select the text instead.'));return}
  if(t.id==='hoston'){hostOnline().then(()=>go('qr'));return}
@@ -3339,7 +3414,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||
  if(t.id==='jcodeb'){const v=($('jcode').value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(v){joinCode=v;history.replaceState(null,'','#join-'+v);tab='join';getDB();render()}return}
  if(t.id==='leaveon'){leaveOnline();return}});
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset,g=st.g;
- if(d.s){const v=t.value;st.setup[d.s]=/^\d+$/.test(v)?+v:v;save();keepY(render);return}
+ if(d.s){const v=t.value;st.setup[d.s]=/^-?\d+$/.test(v)?+v:v;save();keepY(render);return}
  if(d.tgt){const[i,cat]=d.tgt.split(':');edit(+i,m=>{if(m.acts[cat])m.acts[cat].tgt=+t.value;m.done=false});return}
  if(t.id==='pickc'){g.pick={...(g.pick||{}),id:t.value};save();render();return}
  if(t.id==='pickv'){g.pick={...(g.pick||{}),v:+t.value};save();return}});
@@ -3352,6 +3427,7 @@ setInterval(()=>{const g=st.g,el=$('tmr');if(!g)return;const dl=g.cur.dl;
  if(!dl||Date.now()<dl||isPlayer())return;
  if(g.phase==='crisis'&&g.step===1){toast('Time is up: moves are locked in.');goRule();return}
  if(g.phase==='draft'&&!g.timeUp){g.timeUp=1;toast('Drafting time is up.')}},500);
+setInterval(()=>{const g=st.g;if(!g||isPlayer()||g.step!==2||!g.cur.rule)return;const ru=g.cur.rule;if(!ru.autoAt||ru.hold||aiRunning)return;const el=$('autoleft');const left=Math.ceil((ru.autoAt-Date.now())/1000);if(el)el.textContent=Math.max(0,left);if(left<=0){ru.autoAt=null;toast('Claude\'s ruling is applied.');applyRuling()}},500);
 /* resume */
 {const m=location.hash.match(/^#join-([A-Za-z0-9]{4,8})$/);if(m)joinCode=m[1].toUpperCase();
  let saved=null;try{saved=JSON.parse(localStorage.getItem(ONKEY))}catch(e){}

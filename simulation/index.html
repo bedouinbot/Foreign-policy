@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veridia decision room</title>
+<meta name="claude:search" content="A foreign policy decision-making simulation where you lead the Republic of Veridia through six crises with its rival, the Kastoran Federation. Each round gives a briefing, three advisers' options and a debrief linking the outcome to decision-making theory such as the rational actor model, groupthink, prospect theory and the two-level game. Four meters track approval, security, economy and international standing. A turn-based strategy game styled as a government situation room.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1716);--ink:light-dark(#111a19,#e8efee);--soft:light-dark(#5a6866,#9fb0ad);--line:light-dark(#d9e0df,#24332f);--card:light-dark(#f4f7f6,#14211f);--ver:#0f6b5c;--verL:light-dark(#0f6b5c,#3fb39c);--kas:#c2272d;--kasL:light-dark(#b3242a,#ff6b6f);--acc:light-dark(#0f6b5c,#3fb39c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0}
+.band{padding-block:clamp(24px,4vw,52px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button{font:inherit;min-height:44px;border-radius:8px;cursor:pointer}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--ver);color:#fff}
+.top .wrap{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
+.top h1{font-size:clamp(32px,5vw,50px);font-weight:800}
+.top p{margin:8px 0 0;color:#d4ece6;max-width:52ch}
+.map{width:100%;height:auto;display:block;margin-top:18px}
+.meters{display:grid;gap:14px}
+.m{display:grid;grid-template-columns:9.5em minmax(0,1fr) 2.6em;gap:10px;align-items:center;font-weight:600}
+.m .bar{height:14px;background:rgba(255,255,255,.18);border-radius:7px;overflow:hidden}
+.m .fill{height:100%;background:#fff;border-radius:7px;transition:width .5s}
+.m .fill.low{background:#ffb3b5}
+.m b{text-align:end;font-size:20px}
+.rd{font-size:15px;color:#d4ece6;margin-bottom:4px}
+@media(max-width:760px){.top .wrap{grid-template-columns:minmax(0,1fr)}.m{grid-template-columns:8em minmax(0,1fr) 2.4em}}
+</style>
+<header class="band top">
+ <div class="wrap">
+  <div>
+   <h1>Veridia decision room</h1>
+   <p>You lead the Republic of Veridia, a democracy, against the Kastoran Federation, a centralized autocracy. Six crises. Every choice moves your four meters and comes back to you as feedback.</p>
+   <svg class="map" viewBox="0 0 600 230" role="img" aria-label="Map of Veridia and the Kastoran Federation divided by the Tessel river">
+    <rect width="600" height="230" rx="14" fill="#0b5649"/>
+    <path d="M0 0H300C285 40 318 80 296 120C276 160 312 200 300 230H0Z" fill="#14806d"/>
+    <path d="M300 0H600V230H300C312 200 276 160 296 120C318 80 285 40 300 0Z" fill="#7d1d22"/>
+    <path d="M300 0C285 40 318 80 296 120C276 160 312 200 300 230" fill="none" stroke="#8fd9ff" stroke-width="7" stroke-linecap="round"/>
+    <path d="M0 196C60 186 120 210 170 200C210 192 240 214 300 206V230H0Z" fill="#0f4f6b" opacity=".85"/>
+    <circle cx="128" cy="92" r="9" fill="#fff"/><circle cx="128" cy="92" r="4" fill="#14806d"/>
+    <text x="146" y="97" fill="#fff" font-size="16" font-weight="800" font-family="Archivo,sans-serif">Valen (capital)</text>
+    <text x="40" y="150" fill="#d4ece6" font-size="22" font-weight="800" font-family="Archivo,sans-serif">VERIDIA</text>
+    <rect x="452" y="70" width="16" height="16" fill="#fff" transform="rotate(45 460 78)"/>
+    <text x="400" y="112" fill="#fff" font-size="16" font-weight="800" font-family="Archivo,sans-serif">Kastor City</text>
+    <text x="350" y="165" fill="#ffd2d4" font-size="22" font-weight="800" font-family="Archivo,sans-serif">KASTORAN FED.</text>
+    <text x="306" y="40" fill="#8fd9ff" font-size="13" font-weight="600" font-family="Archivo,sans-serif" transform="rotate(80 306 40)">Tessel river</text>
+    <text x="24" y="222" fill="#bfe6ff" font-size="13" font-weight="600" font-family="Archivo,sans-serif">Gulf of Aster</text>
+    <g id="hot"></g>
+   </svg>
+  </div>
+  <div>
+   <div class="rd" id="rd">Round 1 of 6</div>
+   <div class="meters" id="meters"></div>
+  </div>
+ </div>
+</header>
+
+<style>
+.brief{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:clamp(20px,4vw,48px)}
+.brief h2{font-size:clamp(28px,4vw,40px);font-weight:800}
+.brief .sit{font-size:17px;margin:12px 0 0;max-width:62ch}
+.inputs h3{font-size:16px;color:var(--soft);font-weight:600;margin-bottom:8px}
+.inputs ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.inputs li{border-left:4px solid var(--line);padding:2px 0 2px 12px}
+.inputs li b{display:block;font-size:14px;color:var(--soft)}
+.inputs li.alert{border-color:var(--kasL)}
+@media(max-width:760px){.brief{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main>
+<section class="band" id="briefing">
+ <div class="wrap brief">
+  <div><h2 id="title"></h2><p class="sit" id="sit"></p></div>
+  <div class="inputs"><h3>Inputs on your desk</h3><ul id="inputs"></ul></div>
+ </div>
+</section>
+
+<style>
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:14px}
+.opt{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.opt .who{font-size:14px;color:var(--soft);font-weight:600}
+.opt h3{font-size:20px;font-weight:800}
+.opt p{margin:0;flex:1}
+.opt button{background:var(--ver);color:#fff;border:0;font-weight:600}
+.opt button:hover{filter:brightness(1.1)}
+.opt.chosen{border:2px solid var(--acc)}
+.opt.dim{opacity:.45}
+.opt button:disabled{cursor:default;filter:none}
+.sec h2{font-size:24px;font-weight:800}
+@media(max-width:900px){.opts{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" style="padding-top:0">
+ <div class="wrap sec"><h2>Your advisers</h2><div class="opts" id="opts"></div></div>
+</section>
+
+<style>
+.deb{background:var(--card);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.deb .wrap{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(20px,4vw,48px)}
+.deb h2{font-size:clamp(24px,3vw,32px);font-weight:800}
+.deb p{max-width:62ch}
+.fx{display:grid;gap:8px;margin:14px 0}
+.fx div{display:grid;grid-template-columns:9.5em 3em;gap:8px;font-weight:600}
+.up{color:var(--verL)}.dn{color:var(--kasL)}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.tags span{border:1px solid var(--acc);color:var(--acc);border-radius:99px;padding:3px 12px;font-size:14px;font-weight:600}
+#next{background:var(--ink);color:var(--bg);border:0;padding:0 22px;font-weight:600}
+@media(max-width:760px){.deb .wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band deb" id="debrief" hidden>
+ <div class="wrap">
+  <div>
+   <h2 id="dTitle"></h2>
+   <p id="dText"></p>
+   <div class="tags" id="dTags"></div>
+   <button id="next">Next round</button>
+  </div>
+  <div><h3>Consequences</h3><div class="fx" id="dFx"></div><p id="dKas" style="color:var(--soft)"></p></div>
+ </div>
+</section>
+
+<style>
+.end h2{font-size:clamp(30px,4.5vw,46px);font-weight:800}
+.end .grade{font-size:clamp(48px,8vw,80px);font-weight:800;color:var(--acc);line-height:1}
+.end .wrap{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
+@media(max-width:600px){.end .wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band end" id="end" hidden>
+ <div class="wrap"><div class="grade" id="grade"></div><div><h2 id="eTitle"></h2><p id="eText"></p></div></div>
+</section>
+
+<style>
+.low2 .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(20px,4vw,48px)}
+.log{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
+.log li{display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:8px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.log li span:first-child{font-weight:800;color:var(--acc);font-size:20px}
+.log small{color:var(--soft);display:block}
+.save button{background:transparent;color:var(--ink);border:1px solid var(--line);padding:0 16px;margin:6px 6px 0 0;font-weight:600}
+.save textarea{width:100%;min-height:90px;font:14px/1.4 ui-monospace,monospace;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:10px}
+.save p{color:var(--soft);font-size:15px;margin:6px 0}
+#msg{color:var(--acc);font-weight:600;min-height:1.5em}
+@media(max-width:760px){.low2 .wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band low2">
+ <div class="wrap">
+  <div><h2 style="font-size:24px">Decision log</h2><ul class="log" id="log"><li><span></span><span>No decisions yet.</span></li></ul></div>
+  <div class="save">
+   <h2 style="font-size:24px">Save and load</h2>
+   <p>Progress is kept in this browser. To move a game to another device or keep it in the repo, copy the save code and paste it back later.</p>
+   <button id="copy">Copy save code</button><button id="load">Load from code</button><button id="restart">Restart</button>
+   <textarea id="code" aria-label="Save code" placeholder="Paste a save code here, then press Load from code"></textarea>
+   <div id="msg" role="status"></div>
+  </div>
+ </div>
+</section>
+</main>
+
+<script>
+{
+const K=['approval','security','economy','standing'];
+const NAMES={approval:'Public approval',security:'National security',economy:'Economy',standing:'International standing'};
+const ROUNDS=[
+{t:'Troops on the Tessel',sit:'Satellite images show three Kastoran armored brigades moving to the Tessel river border. Kastor City calls it an exercise. Your opposition demands a show of strength; markets are jittery.',
+ in:[['Global conditions','Kastoran build-up on the border; no shots fired yet.',1],['Public opinion','62% want a firm response, but only 30% would accept casualties.'],['Media','Evening news is running border footage every hour.']],
+ o:[
+ {who:'Defense Minister Arlen',h:'Mobilize and issue an ultimatum',p:'Call up reserves and announce that any crossing means war. Clear signal, clear costs.',fx:[6,12,-8,-4],
+  d:'The reserves mobilize and approval jumps: a rally-round-the-flag effect. Arlen reasoned like a Rational Actor Model: define the threat, pick the goal, choose the option with the best expected payoff. But a public ultimatum is a commitment you now have to honour, and markets dislike it.',tags:['Rational Actor Model','Deterrence','Rally effect'],k:'Kastoran units stay where they are but stop advancing.'},
+ {who:'Foreign Minister Sela',h:'Open a back channel through Aldmark',p:'Quiet talks through a neutral third country. No public posture, room for both sides to back down.',fx:[-6,-4,3,9],
+  d:'Talks start and allies praise your restraint. At home the move looks weak, because the public cannot see the back channel. That is the two-level game: a deal that works internationally can cost you at the domestic table.',tags:['Two-level game','Compromise','Public opinion'],k:'Kastor City agrees to "rotate" one brigade away from the river.'},
+ {who:'National Security Adviser Oduya',h:'Ask the Northern Compact for a guarantee',p:'Invite allied observers to the border and request a formal security guarantee.',fx:[2,8,-3,4],
+  d:'Allied observers arrive within a week. An alliance shares the cost of deterrence, but it also gives allies a say in your next moves. You traded some autonomy for security.',tags:['Alliances','Deterrence','Outputs'],k:'Kastoran state media accuses Veridia of "inviting foreign armies".'}]},
+{t:'The drone over Ilsa',sit:'A phone video shows a Kastoran drone over the Veridian village of Ilsa. It has 20 million views. Kastor City says the drone is not theirs. Your intelligence service is still checking.',
+ in:[['Media','Every channel leads with the video. Commentators ask why you have not responded.',1],['Information','Intelligence is 60% confident the drone is Kastoran.'],['Public opinion','Approval drops with every hour of silence.']],
+ o:[
+ {who:'Defense Minister Arlen',h:'Strike the drone base tonight',p:'A limited strike on the airfield that launched it. Act before the story defines you.',fx:[8,-6,-5,-10],
+  d:'The strike satisfies the news cycle: the CNN effect pushed policy faster than the facts. Two days later the intelligence is still not certain. You acted on 60% confidence because the media set the clock, not your advisers.',tags:['CNN effect','Bounded rationality','Escalation'],k:'Kastor City retaliates against a Veridian radar post. Security falls.'},
+ {who:'Chief of Staff Moreau',h:'Order an inquiry, report in 72 hours',p:'Promise a full answer within three days, and say nothing more until it is in.',fx:[-7,3,0,5],
+  d:'The inquiry finds the drone was Kastoran but unarmed and lost. Waiting cost you approval, yet it protected you from acting on incomplete information. You searched more alternatives instead of grabbing the first acceptable one: the opposite of satisficing.',tags:['Information','Satisficing','Media'],k:'Kastor City quietly admits a "navigation error".'},
+ {who:'Foreign Minister Sela',h:'Shape the story and impose targeted sanctions',p:'Hold a press conference with what you know, and sanction the drone maker, not the state.',fx:[4,1,-2,3],
+  d:'You gave the media a story to replace the video and used a measured tool. Leaders manage coverage as much as they respond to it. The risk: if the drone had not been Kastoran, the sanctions would look foolish.',tags:['Media','Framing','Compellence'],k:'The drone maker\u2019s exports dip; Kastor City calls it "theatre".'}]},
+{t:'The pipeline lobby',sit:'Parliament is debating sanctions on Kastoran gas, which heats 40% of Veridian homes. The energy companies, Veridia\u2019s biggest campaign donors, are lobbying hard to keep the deal.',
+ in:[['Interest groups','The Energy Council has booked meetings with 40 MPs this week.',1],['Economy','Winter prices are already up 18%.'],['Allies','The Northern Compact wants a united line on Kastoran energy.']],
+ o:[
+ {who:'Treasury Secretary Halvorsen',h:'Keep the gas deal',p:'Protect households and industry this winter. Sanctions can wait.',fx:[3,-5,8,-8],
+  d:'The lobby wins, and heating bills stay steady. Interest groups trade money, votes and access for policy, and here they got it. Allies note that Veridia\u2019s line ends where its energy bill starts.',tags:['Interest groups','Economic system','Inputs'],k:'Kastor City reads the decision as a sign that pressure works.'},
+ {who:'Foreign Minister Sela',h:'Sanction Kastoran gas now',p:'Join allies in a full embargo. Short-term pain for long-term independence.',fx:[-9,6,-12,10],
+  d:'Allies applaud, and your bargaining position against Kastor City is stronger. But voters feel it in their bills, and the donors start funding your opponents. A principled output with clear domestic costs.',tags:['Two-level game','Interest groups','Outputs'],k:'Kastoran revenue falls. Kastor City looks for buyers abroad.'},
+ {who:'Chief of Staff Moreau',h:'Phase out over three years',p:'Announce a dated exit and subsidize alternatives. Everyone gets something.',fx:[2,2,-3,3],
+  d:'Nobody is delighted and nobody revolts. This is satisficing: an option that clears every group\u2019s minimum rather than maximizing any goal. Often the realistic result of a democratic policy process.',tags:['Satisficing','Compromise','Bureaucratic politics'],k:'Kastor City shrugs: three years is a long time.'}]},
+{t:'A unanimous cabinet',sit:'Exiled Kastoran generals ask for Veridian support for a coup. In the cabinet room every adviser agrees: back them, and the rivalry ends. Nobody has raised an objection.',
+ in:[['Decision process','The cabinet has met three times; there has been no dissenting view.',1],['Information','The generals\u2019 claims of army support come only from the generals.'],['History','Advisers keep citing a past regime collapse that "happened overnight".']],
+ o:[
+ {who:'The whole cabinet',h:'Back the coup',p:'Covert funding and arms for the generals. Everyone in the room is sure.',fx:[-4,-12,-6,-12],
+  d:'The coup collapses in two days; the army stays loyal. A textbook case of groupthink: a cohesive group, an illusion of unanimity, no outside information, and a confident historical analogy. Think Bay of Pigs.',tags:['Groupthink','Historical lessons','Wishful thinking'],k:'Kastor City publishes proof of Veridian funding.'},
+ {who:'You, overruling the room',h:'Appoint a devil\u2019s advocate first',p:'Pause for one week. Assign an adviser to argue against, and bring in outside intelligence.',fx:[0,4,0,3],
+  d:'The devil\u2019s advocate finds that the generals command almost no units. You avoided the trap by designing the process: bringing in dissent and outside information are the standard cures for groupthink.',tags:['Groupthink','Leadership','Information'],k:'The coup goes ahead without you and fails. Veridia is untouched.'},
+ {who:'Foreign Minister Sela',h:'Refuse and warn Kastor City',p:'Turn the generals down and quietly tip off Kastor City as a goodwill gesture.',fx:[-5,2,0,5],
+  d:'Kastor City is surprised and grateful in private. But hawks at home call it betrayal when it leaks. A cooperative signal can build trust, yet leaders pay a domestic price for helping a rival.',tags:['Compromise','Two-level game','Perception'],k:'Kastoran officials signal interest in talks.'}]},
+{t:'The missile freeze offer',sit:'Kastor City proposes a mutual freeze on new medium-range missiles. If both freeze, both save money. If one freezes and the other cheats, the cheater gains a real edge.',
+ in:[['Strategic logic','This is a Prisoner\u2019s Dilemma: cheating is each side\u2019s "rational" move, but mutual cheating leaves both worse off.',1],['Perception','Your hawks assume Kastor City will cheat; Kastor City says the same of you.'],['Economy','The missile programme costs 2% of GDP.']],
+ o:[
+ {who:'Foreign Minister Sela',h:'Sign, with on-site inspections',p:'Accept the freeze only with mutual inspectors at production sites.',fx:[3,4,7,8],
+  d:'Verification changes the game: cheating gets caught, so cooperation becomes the rational move. This is how real arms control handles the dilemma. Trust, but verify.',tags:['Arms control','Prisoner\u2019s Dilemma','Cooperation'],k:'Kastor City accepts after two weeks of haggling.'},
+ {who:'Defense Minister Arlen',h:'Reject and keep building',p:'Assume they will cheat. Better to be armed and wrong than trusting and wrong.',fx:[2,3,-8,-6],
+  d:'You played the Nash equilibrium: no risk of being exploited, but both sides keep paying for missiles. As in the Traveler\u2019s Dilemma, the "rational" choice leaves everyone worse off than cooperation would have.',tags:['Nash equilibrium','Traveler\u2019s Dilemma','Misperception'],k:'Kastor City accelerates its own programme.'},
+ {who:'Treasury Secretary Halvorsen',h:'Sign on trust and bank the savings',p:'Take the deal as offered. Every month of delay costs money.',fx:[0,-8,9,4],
+  d:'The savings are real, but you have no way to know whether Kastor City is keeping its side. Wishful thinking: seeing the outcome you want rather than the one the incentives predict.',tags:['Wishful thinking','Prisoner\u2019s Dilemma','Arms control'],k:'Intelligence later spots a Kastoran missile plant still running.'}]},
+{t:'The seized frigate',sit:'Kastoran forces have seized the Veridian frigate Marwen and its 140 sailors in the Gulf of Aster. Families are outside the parliament. This is a loss, and everyone feels it.',
+ in:[['Prospect theory','People take bigger risks to avoid a loss than to secure a gain. Your cabinet is in the loss frame.',1],['Public opinion','The families\u2019 vigil leads every broadcast.'],['Stress','You have slept four hours in two days.']],
+ o:[
+ {who:'Defense Minister Arlen',h:'Launch a rescue raid',p:'Special forces retake the ship. Success erases the loss; failure could cost lives.',fx:[-6,-8,-3,-6],
+  d:'The raid frees most of the crew but 11 sailors die. Prospect theory predicted the pull: framed as a loss, a risky gamble looked better than a certain smaller loss. Stress and exhaustion make this bias stronger.',tags:['Prospect theory','Loss aversion','Crisis stress'],k:'Kastor City expels Veridian diplomats.'},
+ {who:'Foreign Minister Sela',h:'Negotiate a prisoner swap',p:'Trade jailed Kastoran agents for the crew. A certain, visible concession.',fx:[4,-3,0,6],
+  d:'All 140 sailors come home. Critics say you rewarded hostage-taking, but you accepted a certain small loss instead of gambling. You resisted the loss frame, which is hard to do under pressure.',tags:['Prospect theory','Compromise','Leadership capacity'],k:'Kastor City frees the crew within a week.'},
+ {who:'National Security Adviser Oduya',h:'Blockade Kastoran shipping',p:'Close the gulf to Kastoran ships until the crew is freed.',fx:[3,2,-8,0],
+  d:'Compellence: pressure that stops only when they comply. It works slowly, after three weeks, and hurts trade on both sides. Compellence is harder than deterrence, because the other side has to back down visibly.',tags:['Compellence','Coercion','Outputs'],k:'Kastor City releases the crew, calling it a "humanitarian decision".'}]}
+];
+
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fresh=()=>({r:0,m:{approval:55,security:55,economy:55,standing:55},log:[],pick:null,over:null});
+let S=fresh();
+
+const clamp=v=>Math.max(0,Math.min(100,v));
+function save(){try{localStorage.setItem('veridia-save',JSON.stringify(S))}catch(e){}}
+function valid(o){return o&&typeof o.r==='number'&&o.m&&K.every(k=>typeof o.m[k]==='number')&&Array.isArray(o.log)}
+
+function meters(){
+ $('meters').innerHTML=K.map(k=>{const v=S.m[k];return `<div class="m"><span>${NAMES[k]}</span><div class="bar"><div class="fill${v<30?' low':''}" style="width:${v}%"></div></div><b>${v}</b></div>`}).join('');
+ $('rd').textContent=S.over?'Term complete':`Round ${Math.min(S.r+1,ROUNDS.length)} of ${ROUNDS.length}`;
+}
+function logView(){
+ $('log').innerHTML=S.log.length?S.log.map(l=>`<li><span>${l.r+1}</span><span><b>${esc(l.t)}</b>: ${esc(l.h)}<small>${esc(l.fx)}</small></span></li>`).join(''):'<li><span></span><span>No decisions yet.</span></li>';
+}
+function fxText(fx){return K.map((k,i)=>`${NAMES[k]} ${fx[i]>0?'+':''}${fx[i]}`).join(', ')}
+
+function round(){
+ const R=ROUNDS[Math.min(S.r,ROUNDS.length-1)];
+ $('briefing').hidden=!!S.over;
+ $('title').textContent=R.t;$('sit').textContent=R.sit;
+ const extra=[];
+ if(S.m.approval<35)extra.push(['Parliament','Your approval is low; the opposition is counting votes for no confidence.',1]);
+ if(S.m.economy<35)extra.push(['Economy','Recession warnings: every costly option will hurt more.',1]);
+ $('inputs').innerHTML=R.in.concat(extra).map(([a,b,al])=>`<li class="${al?'alert':''}"><b>${esc(a)}</b>${esc(b)}</li>`).join('');
+ $('opts').innerHTML=S.over?'':R.o.map((o,i)=>`<div class="opt${S.pick===null?'':S.pick===i?' chosen':' dim'}"><span class="who">${esc(o.who)}</span><h3>${esc(o.h)}</h3><p>${esc(o.p)}</p><button data-i="${i}" ${S.pick===null?'':'disabled'}>${S.pick===i?'Chosen':'Choose this'}</button></div>`).join('');
+ document.querySelector('.opts').parentElement.parentElement.hidden=!!S.over;
+ debrief();
+}
+function debrief(){
+ const show=S.pick!==null&&!S.over;
+ $('debrief').hidden=!show;
+ if(!show)return;
+ const o=ROUNDS[S.r].o[S.pick];
+ $('dTitle').textContent='Debrief: '+o.h;
+ $('dText').textContent=o.d;
+ $('dTags').innerHTML=o.tags.map(t=>`<span>${esc(t)}</span>`).join('');
+ $('dFx').innerHTML=K.map((k,i)=>`<div><span>${NAMES[k]}</span><span class="${o.fx[i]>=0?'up':'dn'}">${o.fx[i]>0?'+':''}${o.fx[i]}</span></div>`).join('');
+ $('dKas').textContent='Kastoran response: '+o.k;
+ $('next').textContent=S.r+1>=ROUNDS.length?'See your final assessment':'Next round';
+}
+function end(){
+ $('end').hidden=!S.over;
+ if(!S.over)return;
+ const avg=Math.round(K.reduce((a,k)=>a+S.m[k],0)/4);
+ const g=S.over==='fall'?'F':avg>=68?'A':avg>=60?'B':avg>=52?'C':avg>=44?'D':'F';
+ $('grade').textContent=g;
+ if(S.over==='fall'){$('eTitle').textContent='Your government has fallen';$('eText').textContent=`A meter hit zero after round ${S.log.length}. In a democracy, foreign policy outputs feed back into domestic survival: the funnel closes on the leader. Review the log to see which choices drained it.`}
+ else{$('eTitle').textContent=`Term complete. Average across meters: ${avg}`;$('eText').textContent='Look at the log: which advisers did you trust most, and which biases did you avoid or fall into? Most real leaders balance security, the economy, their public and their allies, and rarely max out any one of them.'}
+}
+function render(){meters();logView();round();end();save()}
+
+$('opts').addEventListener('click',e=>{
+ const b=e.target.closest('button[data-i]');if(!b||S.pick!==null)return;
+ const i=+b.dataset.i,o=ROUNDS[S.r].o[i];
+ S.pick=i;K.forEach((k,j)=>S.m[k]=clamp(S.m[k]+o.fx[j]));
+ S.log.push({r:S.r,t:ROUNDS[S.r].t,h:o.h,fx:fxText(o.fx)});
+ render();$('debrief').scrollIntoView({behavior:'smooth',block:'start'});
+});
+$('next').addEventListener('click',()=>{
+ if(K.some(k=>S.m[k]<=0))S.over='fall';
+ else if(S.r+1>=ROUNDS.length)S.over='done';
+ else{S.r++;S.pick=null}
+ render();window.scrollTo({top:0,behavior:'smooth'});
+});
+$('restart').addEventListener('click',()=>{S=fresh();$('msg').textContent='New game started.';render()});
+$('copy').addEventListener('click',async()=>{
+ const c=btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+ $('code').value=c;
+ try{await navigator.clipboard.writeText(c);$('msg').textContent='Save code copied.'}catch(e){$('code').select();$('msg').textContent='Save code is in the box. Copy it from there.'}
+});
+$('load').addEventListener('click',()=>{
+ try{const o=JSON.parse(decodeURIComponent(escape(atob($('code').value.trim()))));if(!valid(o))throw 0;S=o;$('msg').textContent='Game loaded.';render()}
+ catch(e){$('msg').textContent='That code could not be read.'}
+});
+
+window.claude?.hot?.snapshot(()=>S);
+function start(d){
+ if(valid(d))S=d;
+ else{try{const o=JSON.parse(localStorage.getItem('veridia-save'));if(valid(o))S=o}catch(e){}}
+ render();
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>

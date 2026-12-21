@@ -2501,15 +2501,15 @@ const RES={eco:'Economy',mil:'Military',inf:'Influence',stab:'Stability'};
 const RK=Object.keys(RES);
 const TCOL=['var(--t0)','var(--t1)','var(--t2)','var(--t3)','var(--t4)'];
 const NAT=[
- {n:'Aurelia',k:'Maritime trading republic',gov:'Parliamentary democracy, free press, elections every four years',res:{eco:12,mil:9,inf:11,stab:8},
+ {n:'Westland',k:'Maritime trading republic',gov:'Parliamentary democracy, free press, elections every four years',res:{eco:12,mil:9,inf:11,stab:8},
   trait:'Rich ports and a large navy, but voters punish long wars and price rises.',want:'Open sea lanes, trade deals and allies who share the burden.',xy:[170,150]},
- {n:'Varkosia',k:'Continental land power',gov:'Centralised presidential state, tightly controlled media',res:{eco:9,mil:13,inf:7,stab:11},
+ {n:'Northland',k:'Continental land power',gov:'Centralised presidential state, tightly controlled media',res:{eco:9,mil:13,inf:7,stab:11},
   trait:'The largest army in the system and a leader with a free hand, but a narrow economy.',want:'A buffer of friendly neighbours and respect as a great power.',xy:[520,110]},
- {n:'Sundara',k:'Populous rising manufacturer',gov:'One-party state with a reform-minded leadership',res:{eco:13,mil:10,inf:8,stab:9},
-  trait:'The workshop of the world: everyone buys from Sundara, so trade wars cut both ways.',want:'Markets, raw materials and a bigger say in global institutions.',xy:[840,170]},
- {n:'Nordhavn',k:'Resource and energy federation',gov:'Federal monarchy with an elected parliament',res:{eco:10,mil:10,inf:9,stab:11},
+ {n:'Eastland',k:'Populous rising manufacturer',gov:'One-party state with a reform-minded leadership',res:{eco:13,mil:10,inf:8,stab:9},
+  trait:'The workshop of the world: everyone buys from Eastland, so trade wars cut both ways.',want:'Markets, raw materials and a bigger say in global institutions.',xy:[840,170]},
+ {n:'Southland',k:'Resource and energy federation',gov:'Federal monarchy with an elected parliament',res:{eco:10,mil:10,inf:9,stab:11},
   trait:'Holds the oil, gas and minerals the others need, and knows it.',want:'High prices, long contracts and no one dictating its energy policy.',xy:[300,390]},
- {n:'Celestine',k:'Tech-rich island league',gov:'League of city states governed by a council',res:{eco:11,mil:8,inf:12,stab:9},
+ {n:'Islandia',k:'Tech-rich island league',gov:'League of city states governed by a council',res:{eco:11,mil:8,inf:12,stab:9},
   trait:'Makes the chips, software and finance the world runs on, but has little room to absorb a war.',want:'Rules everyone follows, and nobody able to cut it off.',xy:[720,400]}];
 const REGIONS=[['Meridian Basin',[520,270]],['Southern Archipelago',[520,450]],['Highland Corridor',[340,250]]];
 /* pillars of a foreign policy */
@@ -2748,6 +2748,7 @@ const TFAC=[1,1,.85,.7,.6];
 let st=null;
 try{st=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!st||st.v!==1)st={v:1,setup:defSetup(),g:null};
+{const OLD=['Aurelia','Varkosia','Sundara','Nordhavn','Celestine'];st.setup.names=(st.setup.names||[]).map((x,i)=>x===OLD[i]?NAT[i].n:x)}
 const NT=()=>st.g?st.g.teams.length:st.setup.n;
 const tname=(i,g)=>{g=g||st.g;return g&&g.teams[i]?g.teams[i].name:(st.setup.names[i]||NAT[i].n)};
 const tcol=i=>TCOL[i]||'#9aa6b6';

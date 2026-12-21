@@ -1,0 +1,22 @@
+{
+ "format": "hegemon-game",
+ "version": 1,
+ "code": "FPS1",
+ "title": "FPS1: three players and Claude",
+ "about": "Four teams: three human teams join by link, Claude plays Southland, and the host moderates. Six crises, about an hour.",
+ "join_link": "https://claude.ai/artifact/KWs2keyKJgDwYN2waDew39#join-FPS1",
+ "setup": {
+  "names": ["Westland", "Northland", "Eastland", "Southland", "Islandia"],
+  "n": 4,
+  "aiTeam": 3,
+  "mode": "mod",
+  "dev": "many",
+  "crises": 6,
+  "hpWin": 20,
+  "timer": "standard",
+  "draftMin": 8,
+  "chance": "on",
+  "acts": 2,
+  "budget": 8
+ }
+}

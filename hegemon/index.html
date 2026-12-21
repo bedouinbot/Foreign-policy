@@ -962,6 +962,9 @@ function worldTab(){const g=st.g;return `<div class="pan w"><h2>World map</h2><p
 function briefTab(){return `<div class="pan w"><h2>Team briefs</h2><p class="lede2">The five powers are fictional, so teams can borrow from any real country's playbook without replaying real wars. Starting resources differ but add up to the same total.</p></div><div class="standings">${NAT.slice(0,NT()).map((N,i)=>`<div class="nat" style="--cc:${tcol(i)}"><h3>${esc(tname(i))}</h3><p class="sub" style="margin:4px 0">${esc(N.k)}</p><p style="font-size:14px">${esc(N.gov)}.</p><p style="font-size:14px">${esc(N.trait)}</p><p style="font-size:14px"><b>Wants:</b> ${esc(N.want)}</p><div class="kv">${RK.map(k=>`<span>${RES[k]}</span><b>${N.res[k]}</b>`).join('')}</div></div>`).join('')}</div>`}
 function setupTab(){const s=st.setup;const g=st.g;
  return `<div class="pan w"><h2>Setup</h2>${g?'<p class="why" style="color:var(--bad);font-weight:600">A game is in progress. Starting a new one archives it in History.</p>':''}
+ <h3>Game files</h3><p class="sub">A game file holds a setup, and can hold a game in progress. It keeps its join code, so the link you send players stays the same.</p>
+ <div class="row">${Object.entries(PRESETS).map(([k,P])=>`<button class="pri" data-preset="${k}">Load ${esc(k)}</button>`).join('')}<label class="f" for="gfile" style="margin:0"><span class="sub">Open a game file (.json)</span> <input type="file" id="gfile" accept=".json,application/json"></label><button id="copygame">Copy this game as a file</button></div>
+ ${Object.entries(PRESETS).map(([k,P])=>`<p class="note"><b>${esc(k)}</b>: ${esc(P.about)} Join link: ${esc(ARTURL+'#join-'+P.code)}</p>`).join('')}
  <h3>Teams</h3><label class="f" for="sn">Number of teams</label><select id="sn" data-s="n">${opt([['3','3 teams'],['4','4 teams'],['5','5 teams']],String(s.n))}</select>
  <div class="g2">${NAT.slice(0,s.n).map((N,i)=>`<div><label class="f" for="nm${i}">Team ${i+1} <span class="hint">(${esc(N.k)})</span></label><input type="text" id="nm${i}" data-name="${i}" maxlength="30" value="${esc(s.names[i]||N.n)}"></div>`).join('')}</div>
  <h3>Length</h3><div class="g2"><div><label class="f" for="scr">Crises</label><select id="scr" data-s="crises">${opt([4,5,6,7,8].map(x=>[String(x),x+' crises'+(x===6?' (about an hour)':x===5?' (about 45 minutes)':'')]),String(s.crises))}</select></div>
@@ -1013,10 +1016,24 @@ async function pushState(){if(!isEngine()||!DB)return;if(pushing){pushAgain=true
  catch(e){if(e&&e.code==='invalid_argument')toast('Only the game\'s owner can host an online game.')}
  pushing=false;if(pushAgain){pushAgain=false;pushState()}}
 function newCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<5;i++)s+=A[Math.floor(Math.random()*A.length)];return s}
-let OTHER=null,FRESH=false,LOBBY=0;
+let OTHER=null,FRESH=false,LOBBY=0,FIXCODE=null;
+/* game files: a saved setup (and optionally a game in progress) with a fixed join code, so the join link stays the same */
+const PRESETS={FPS1:{format:'hegemon-game',version:1,code:'FPS1',title:'FPS1: three players and Claude',
+ about:'Four teams: three human teams join by link, Claude plays Southland, and you moderate from the host device with Claude\'s help on request. Six crises, about an hour.',
+ setup:{names:['Westland','Northland','Eastland','Southland','Islandia'],n:4,aiTeam:3,mode:'mod',dev:'many',crises:6,hpWin:20,timer:'standard',draftMin:8,chance:'on',acts:2,budget:8}}};
+const SETKEYS=['names','n','aiTeam','mode','dev','crises','hpWin','timer','draftMin','chance','acts','budget'];
+function loadGameFile(o){if(!o||o.format!=='hegemon-game'){toast('That is not a Hegemon game file.');return}
+ const s=defSetup();for(const k of SETKEYS)if(o.setup&&o.setup[k]!=null)s[k]=k==='names'?o.setup.names.map(x=>String(x).slice(0,30)).slice(0,5):o.setup[k];
+ s.n=cl(+s.n||5,3,5);s.aiTeam=cl(+s.aiTeam,-1,s.n-1);while(s.names.length<5)s.names.push(NAT[s.names.length].n);
+ if(st.g&&st.g.log.length&&!st.g.over)archiveGame(st.g,'Restarted');
+ if(isEngine()){stopAll();ON=null;saveOn();PLAYERS=[]}
+ st.setup=s;if(o.g&&o.g.teams&&o.g.teams.length===s.n){st.g=o.g}else newGame();
+ const c=String(o.code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');FIXCODE=c.length>=4&&c.length<=8?c:null;FRESH=true;autoHost=false;OTHER=null;save();
+ toast('Loaded '+(o.title||'game file')+'.');if(s.dev==='many')go('qr');else go('play')}
+function gameFile(){return JSON.stringify({format:'hegemon-game',version:1,code:ON&&isEngine()?ON.code:'',title:'Saved game',saved:new Date().toISOString(),setup:st.setup,g:st.g},null,1)}
 async function hostOnline(){const db=await getDB();if(!db){toast(connMsg);return}if(ON)return;
  if(!FRESH){try{const q=await db.collection('games').orderBy('at','desc').limit(1).get();const d=q.docs&&q.docs[0];if(d){const x=d.data();if(Date.now()-(+x.at||0)<4*3600e3){OTHER={code:d.id,at:+x.at,json:x.json};render();return}}}catch(e){}}
- FRESH=false;OTHER=null;const code=newCode();
+ FRESH=false;OTHER=null;const code=FIXCODE||newCode();FIXCODE=null;
  try{await db.doc('games/'+code).set({json:JSON.stringify(st),at:Date.now()})}catch(e){toast('Only the game\'s owner can host an online game.');return}
  ON={code,role:'host',name:'Moderator'};saveOn();save();await pushState();await startEngine();render()}
 async function resumeOther(){const o=OTHER;if(!o)return;try{const x=JSON.parse(o.json);if(x&&x.v===1)st=x}catch(e){}OTHER=null;ON={code:o.code,role:'host',name:'Moderator'};saveOn();save();await startEngine();toast('This device now hosts game '+o.code+'. Close the game on your other device.');render()}
@@ -1124,8 +1141,11 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||
  if(t.id==='jcodeb'){const v=($('jcode').value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(v){joinCode=v;history.replaceState(null,'','#join-'+v);tab='join';getDB();render()}return}
  if(t.id==='leaveon'){leaveOnline();return}
  if(t.id==='resumeother'){resumeOther();return}
- if(t.id==='freshgame'){OTHER=null;FRESH=true;hostOnline();return}});
+ if(t.id==='freshgame'){OTHER=null;FRESH=true;hostOnline();return}
+ if(d.preset){loadGameFile(clone(PRESETS[d.preset]));return}
+ if(t.id==='copygame'){navigator.clipboard.writeText(gameFile()).then(()=>toast('Game file copied. Paste it into a .json file to keep it.'),()=>toast('Copy was blocked.'));return}});
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset,g=st.g;
+ if(t.id==='gfile'&&t.files&&t.files[0]){t.files[0].text().then(x=>{try{loadGameFile(JSON.parse(x))}catch(err){toast('That file could not be read.')}});return}
  if(d.s){const v=t.value;st.setup[d.s]=/^-?\d+$/.test(v)?+v:v;if(d.s==='n'&&+st.setup.aiTeam>=st.setup.n)st.setup.aiTeam=st.setup.n-1;save();keepY(render);return}
  if(d.tgt){const[i,cat]=d.tgt.split(':');edit(+i,m=>{if(m.acts[cat])m.acts[cat].tgt=+t.value;m.done=false});return}
  if(t.id==='pickc'){g.pick={...(g.pick||{}),id:t.value};save();render();return}

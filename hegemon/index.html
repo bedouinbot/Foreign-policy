@@ -185,7 +185,7 @@ body>header h1::before{content:"Foreign policy red team exercise"}
 <body>
 <header><div class="wrap">
 <h1>Hegemon: The Foreign Policy Game</h1>
-<p class="sub">Five teams each draft a foreign policy from real-world doctrines, then answer escalating crises by negotiating, allying, sanctioning, isolating or attacking. The first to dominate the system becomes the global hegemon.</p>
+<p class="sub">Three to five teams each draft a foreign policy from real-world doctrines, then answer escalating crises by negotiating, allying, sanctioning, isolating or attacking. The first to dominate the system becomes the global hegemon.</p>
 <nav class="tabs" id="tabs"><a href="#play">Play</a><a href="#qr">Invite players</a><a href="#policy">Policy sections</a><a href="#cards">Playing cards</a><a href="#crises">Crisis deck</a><a href="#world">World map</a><a href="#brief">Team briefs</a><a href="#setup">Setup</a><a href="#rules">How to play</a><a href="#log">Log and scores</a><a href="#history">History</a></nav>
 </div></header>
 <main class="wrap" id="v"></main>
@@ -973,7 +973,7 @@ function setupTab(){const s=st.setup;const g=st.g;
  <div><label class="f" for="smd">Ruling</label><select id="smd" data-s="mode">${opt([['mod','A person moderates'],['ai','Claude moderates (you can still overrule)'],['table','Fixed table only']],s.mode)}</select></div>
  <div><label class="f" for="sai">Claude plays a team</label><select id="sai" data-s="aiTeam">${opt([['-1','No: every team is human'],...NAT.slice(0,s.n).map((N,i)=>[String(i),'Yes: Claude plays '+(s.names[i]||N.n)])],String(s.aiTeam==null?-1:s.aiTeam))}</select></div>
  <div><label class="f" for="sdv">Where you play</label><select id="sdv" data-s="dev">${opt([['one','On one screen: teams take turns'],['many','On phones: teams join by a link']],s.dev)}</select></div></div>
- <div class="row" style="margin-top:16px"><button class="pri" id="newgame">Start a new game</button>${g?'<button data-go="play">Back to the game</button>':''}</div></div>`}
+ <div class="row" style="margin-top:16px"><button class="pri" id="newgame">Start a new game</button><span class="sub">${s.dev==='many'?'Starting a new game creates a new join link.':''}</span>${g?'<button data-go="play">Back to the game</button>':''}</div></div>`}
 function rulesTab(){const s=st.setup;return `<div class="pan w rb"><h2>How to play</h2>
  <section><h3>Goal</h3><p>Become the global hegemon: the first team to ${s.hpWin} hegemony points wins at once. Otherwise the team with the most points after the last crisis wins. A game of ${s.crises} crises takes about ${s.crises*8+8} minutes.</p></section>
  <section><h3>1. Draft a foreign policy (about ${s.draftMin} minutes)</h3><p>Pick ${s.minSec} to ${s.maxSec} of the twenty policy sections within ${s.budget} points, at most 2 per pillar. Each section is modelled on a real doctrine and gives bonuses, bans and income. Write your doctrine in one sentence.</p></section>
@@ -1085,7 +1085,7 @@ if(typeof document!=='undefined'&&document.addEventListener){
 window.addEventListener('hashchange',()=>{const t=fromHash();if(t!==tab){tab=t;render()}});
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||t.disabled)return;const d=t.dataset,g=st.g;
  if(d.go){go(d.go);return}
- if(t.id==='newgame'){if(g&&g.log.length&&!g.over)archiveGame(g,'Restarted');newGame();save();if(st.setup.dev==='many'&&!ON){go('qr');return}go('play');return}
+ if(t.id==='newgame'){if(g&&g.log.length&&!g.over)archiveGame(g,'Restarted');if(isEngine()){stopAll();ON=null;saveOn();PLAYERS=[]}autoHost=false;newGame();save();if(st.setup.dev==='many'){go('qr');toast('New game: a new join link is being created.');return}go('play');return}
  if(t.id==='restart'){newGame();save();go('play');return}
  if(d.sec){const i=+d.team;edit(i,m=>{const T=g.teams[i];if(!m.pol)m.pol=g.phase==='draft'?[]:T.pol.slice();const k=m.pol.indexOf(d.sec);if(k>=0)m.pol.splice(k,1);else m.pol.push(d.sec);m.done=false});return}
  if(d.resetpol!=null){const i=+d.resetpol;edit(i,m=>{m.pol=g.teams[i].pol.slice();m.done=false});return}
@@ -1115,7 +1115,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||
  if(t.id==='jcodeb'){const v=($('jcode').value||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(v){joinCode=v;history.replaceState(null,'','#join-'+v);tab='join';getDB();render()}return}
  if(t.id==='leaveon'){leaveOnline();return}});
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset,g=st.g;
- if(d.s){const v=t.value;st.setup[d.s]=/^-?\d+$/.test(v)?+v:v;save();keepY(render);return}
+ if(d.s){const v=t.value;st.setup[d.s]=/^-?\d+$/.test(v)?+v:v;if(d.s==='n'&&+st.setup.aiTeam>=st.setup.n)st.setup.aiTeam=st.setup.n-1;save();keepY(render);return}
  if(d.tgt){const[i,cat]=d.tgt.split(':');edit(+i,m=>{if(m.acts[cat])m.acts[cat].tgt=+t.value;m.done=false});return}
  if(t.id==='pickc'){g.pick={...(g.pick||{}),id:t.value};save();render();return}
  if(t.id==='pickv'){g.pick={...(g.pick||{}),v:+t.value};save();return}});
